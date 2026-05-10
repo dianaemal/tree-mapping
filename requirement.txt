@@ -1,0 +1,6 @@
+opencv-python
+matplotlib
+ipython
+numpy
+pillow
+torch
