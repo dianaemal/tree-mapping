@@ -1,3 +1,5 @@
 .vscode
 venv
-src/main.py
+data
+sam2
+checkpoints

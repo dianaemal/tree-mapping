@@ -1,5 +1,6 @@
 opencv-python
 matplotlib
+natsort
 ipython
 numpy
 pillow

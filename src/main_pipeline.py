@@ -178,82 +178,101 @@ def main():
     images_path = "../files/images.txt"
     centroids_path = "../files/centroid.csv"
 
-    relief_ratio = 0.05 # try 0.0, 0.1, 0.2, 0.25
+    relief_ratio = 0.0 # try 0.0, 0.1, 0.2, 0.25
 
     cameras = read_cameras_txt(cameras_path)
+    print(cameras)
     images = read_images_txt(images_path)
+    print(images)
     centroids = pd.read_csv(centroids_path)
 
-    origins = []
-    directions = []
-    used_images = []
+    all_point = []
 
-    for _, row in centroids.iterrows():
-        image_name = row["image"]
-        cx = float(row["cx"])
-        cy = float(row["cy"])
+    for tree_id, tree_rows in centroids.groupby("tree_id"):
+    
+        print("Processing Tree:", tree_id)
+        origins = []
+        directions = []
+        used_images = []
 
-        if image_name not in images:
-            print(f"Skipping {image_name}: not found in COLMAP images.txt")
-            continue
+        
+        for _, row in tree_rows.iterrows():
+            image_name = row["image"]
+            cx = float(row["cx"])
+            cy = float(row["cy"])
 
-        image_pose = images[image_name]
-        camera = cameras[image_pose["camera_id"]]
+            if image_name not in images:
+                print(f"Skipping {image_name}: not found in COLMAP images.txt")
+                continue
 
-        C, ray, corrected = pixel_to_world_ray(
-            cx, cy, camera, image_pose, relief_ratio=relief_ratio
-        )
+            image_pose = images[image_name]
+            camera = cameras[image_pose["camera_id"]]
 
-        origins.append(C)
-        directions.append(ray)
-        used_images.append(image_name)
+            C, ray, corrected = pixel_to_world_ray(
+                cx, cy, camera, image_pose, relief_ratio=relief_ratio
+            )
 
-        print(f"{image_name}")
-        print(f"  original centroid:  ({cx:.2f}, {cy:.2f})")
-        print(f"  corrected centroid: ({corrected[0]:.2f}, {corrected[1]:.2f})")
-        print(f"  camera center:      {C}")
-        print()
+            origins.append(C)
+            directions.append(ray)
+            used_images.append(image_name)
 
-    origins = np.array(origins)
-    directions = np.array(directions)
+            #print(f"{image_name}")
+           # print(f"  original centroid:  ({cx:.2f}, {cy:.2f})")
+            #print(f"  corrected centroid: ({corrected[0]:.2f}, {corrected[1]:.2f})")
+           # print(f"  camera center:      {C}")
+           # print()
 
-    if len(origins) < 2:
-        raise ValueError("Need at least 2 centroid observations to triangulate.")
+        print(origins)
+        print(directions)
+        origins = np.array(origins)
+        directions = np.array(directions)
 
-    X = triangulate_from_rays(origins, directions)
+      
 
-    print("=================================")
-    print("Estimated 3D tree position:")
-    print(X)
-    print("=================================")
+        if len(origins) < 2:
+            raise ValueError("Need at least 2 centroid observations to triangulate.")
 
-    distances = []
+   
+        X = triangulate_from_rays(origins, directions)
 
-    for img, C, d in zip(used_images, origins, directions):
-        dist = point_to_ray_distance(X, C, d)
-        distances.append(dist)
-        print(f"{img}: distance to estimated point = {dist:.4f}")
+        all_point.append([
+            tree_id,
+            X
+        ])
+        print("=================================")
+        print("Estimated 3D tree position:")
+        print(X)
+        print("=================================")
 
-    print("---------------------------------")
-    print(f"Mean ray error:   {np.mean(distances):.4f}")
-    print(f"Median ray error: {np.median(distances):.4f}")
-    print(f"Max ray error:    {np.max(distances):.4f}")
+        distances = []
 
-    # Simple 3D visualization
-    fig = plt.figure()
-    ax = fig.add_subplot(111, projection="3d")
+        for img, C, d in zip(used_images, origins, directions):
+            dist = point_to_ray_distance(X, C, d)
+            distances.append(dist)
+            print(f"{img}: distance to estimated point = {dist:.4f}")
 
-    ax.scatter(origins[:, 0], origins[:, 1], origins[:, 2], label="Camera centers")
-    ax.scatter(X[0], X[1], X[2], marker="x", s=100, label="Estimated tree point")
+        print("---------------------------------")
+        print(f"Mean ray error:   {np.mean(distances):.4f}")
+        print(f"Median ray error: {np.median(distances):.4f}")
+        print(f"Max ray error:    {np.max(distances):.4f}")
 
-    for C, d in zip(origins, directions):
-        line = np.array([C, C + d * 5])
-        ax.plot(line[:, 0], line[:, 1], line[:, 2])
+        # Simple 3D visualization
+        fig = plt.figure()
+        ax = fig.add_subplot(111, projection="3d")
 
-    ax.set_title("Camera Rays and Estimated Tree Point")
-    ax.legend()
-    plt.show()
+        ax.scatter(origins[:, 0], origins[:, 1], origins[:, 2], label="Camera centers")
+        ax.scatter(X[0], X[1], X[2], marker="x", s=100, label="Estimated tree point")
 
+        for C, d in zip(origins, directions):
+            line = np.array([C, C + d * 5])
+            ax.plot(line[:, 0], line[:, 1], line[:, 2])
+
+        ax.set_title("Camera Rays and Estimated Tree Point")
+        ax.legend()
+        #plt.savefig(f"../results/{tree_id}.png")
+        plt.show()
+      
+   
 
 if __name__ == "__main__":
     main()
